@@ -12,7 +12,11 @@ English | [简体中文](README.zh-CN.md) · Mobile companion: **[HomeHub-Androi
 Running local AI agents on a home server or NAS quickly turns into token sprawl, split chat queues between Web and Telegram, risky YAML/model edits over SSH, and ghost artifacts left behind after deletions. `home-console` splits the UI cleanly out of the agent runtime: the browser never executes agents or sees plaintext credentials, while you operate multi-agent chat, masked model configs, an encrypted vault, read-only SQLite telemetry, and proxy routing from one warm-paper / warm-ink interface.
 
 <p align="center">
-  <img src="docs/images/home-console-boundary.svg" alt="Ad-hoc local agent UIs vs Home Console fail-closed LAN authority boundary" width="960">
+  <img src="docs/images/home-console-demo.gif" alt="Home Console live interactive demo: Warm Paper multi-agent chat, Ctrl+K command palette, Overview, Models, Encrypted Vault, and Warm Ink dark mode Kernel Mounts" width="880">
+</p>
+
+<p align="center">
+  <img src="docs/images/home-console-boundary.svg" alt="Ad-hoc local agent UIs vs Home Console fail-closed LAN authority boundary" width="880">
 </p>
 
 ## Why Home Console
@@ -73,8 +77,9 @@ docker run -d --name home-console \
   home-console
 ```
 
-## Documentation & Verification
+## Engineering Docs & Verification
 
+- **[Architecture, Security Model & Honest Boundaries](docs/ARCHITECTURE_AND_BOUNDARIES.md)** — trust boundaries, fail-closed auth invariants, SSRF/vault/purge contracts, test coverage, and explicit open limits.
 - **[Environment Configuration Reference](docs/CONFIGURATION.md)** — full server-side env variable catalog (`CONSOLE_AGENTS`, auth, MR-Mem, StateBar, Mihomo, WorkBench).
 - **[Module Rules & Architecture (`MANAGE.md`)](MANAGE.md)** — per-tab read/write authority boundaries.
 - **[Gateway Channel Integration (`deploy/agent-gateway/README.md`)](deploy/agent-gateway/README.md)** — LAN channel and owner-token SHA-256 contract.

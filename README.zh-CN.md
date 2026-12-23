@@ -12,7 +12,11 @@
 在 NAS / 家庭服务器上长期运行本地 AI Agent，很快就会遇到四个真实痛点：Web 与 Telegram 会话分叉抢队、浏览器直接触碰明文 Key 与无鉴权内网端口、改模型或旁路代理 YAML 稍不留神就把网关搞挂、删会话后残留向量记忆与影子快照。`home-console` 将前端交互层与 Agent 执行层彻底隔离，在同一套暖纸/暖墨双模界面下完成实时对话、热更模型、保险柜直输、只读 SQLite 审计与代理网络治理。
 
 <p align="center">
-  <img src="docs/images/home-console-boundary.svg" alt="零散本地面板与 Home Console fail-closed 控制面边界对比" width="960">
+  <img src="docs/images/home-console-demo.gif" alt="Home Console 实机交互演示：暖纸多身份实时对话、Ctrl+K 全局命令面板、总览、模型、加密保险柜与暖墨深色内核挂载" width="880">
+</p>
+
+<p align="center">
+  <img src="docs/images/home-console-boundary.svg" alt="零散本地面板与 Home Console fail-closed 控制面边界对比" width="880">
 </p>
 
 ## 核心优势
@@ -73,8 +77,9 @@ docker run -d --name home-console \
   home-console
 ```
 
-## 进阶文档与验证
+## 进阶工程文档与验证
 
+- **[系统架构、安全模型与坦诚工程边界](docs/ARCHITECTURE_AND_BOUNDARIES.md)** — 信任边界、fail-closed 鉴权、SSRF/保险柜/联动清理不变量、测试矩阵与当前公开边界。
 - **[完整环境变量配置手册](docs/CONFIGURATION.md)** — 全部服务端环境变量（身份、鉴权、MR-Mem、StateBar、Mihomo、WorkBench）。
 - **[模块权限与规则说明（`MANAGE.md`）](MANAGE.md)** — 各面板读写边界与运维约定。
 - **[网关通道集成补丁（`deploy/agent-gateway/README.md`）](deploy/agent-gateway/README.md)** — 局域网通道与 `X-Console-Owner` SHA-256 协议。
