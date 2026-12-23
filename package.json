@@ -1,0 +1,41 @@
+{
+  "name": "home-console",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Self-hosted LAN control plane and live multi-agent chat console with fail-closed auth, encrypted vault boundary, and read-only telemetry projections.",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 30151",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 30141",
+    "start:lan": "node -e \"try{require('@next/env').loadEnvConfig(process.cwd())}catch{};const g=String(process.env.PI_WEB_GATEWAY_TOKEN||'').trim();if(!process.env.PI_WEB_PASSWORD&&g.length<32){console.error('Refusing LAN bind without PI_WEB_PASSWORD or 32+ char PI_WEB_GATEWAY_TOKEN');process.exit(1)}const{spawnSync}=require('child_process');const r=spawnSync(process.execPath,[require.resolve('next/dist/bin/next'),'start','-H','0.0.0.0','-p','30141'],{stdio:'inherit'});process.exit(r.status??1)\"",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test \"lib/**/*.test.mjs\" \"app/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "js-yaml": "^5.2.3",
+    "next": "16.4.6",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
+    "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.2",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^25",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "jiti": "^2.7.0",
+    "postcss": "^8.5.26",
+    "tailwindcss": "^4.2.2",
+    "typescript": "^5"
+  }
+}

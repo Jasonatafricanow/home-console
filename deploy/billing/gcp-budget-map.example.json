@@ -1,0 +1,19 @@
+{
+  "serviceAccountKeyFile": "/run/secrets/gcp-billing-pubsub-sa.json",
+  "subscriptions": [
+    "projects/YOUR_GCP_PROJECT_ID/subscriptions/billing-budget-sub"
+  ],
+  "gatewayBaseUrl": "http://127.0.0.1:8780/app/piweb/api/manage/gemini",
+  "maxMessages": 20,
+  "rules": [
+    {
+      "budgetDisplayName": "AIStudio-Main",
+      "billingAccountId": "01ABCD-234567-89EF01",
+      "account": "main",
+      "totalCredit": 300,
+      "currency": "USD",
+      "expires": "2027-03-01",
+      "agentId": "primary"
+    }
+  ]
+}

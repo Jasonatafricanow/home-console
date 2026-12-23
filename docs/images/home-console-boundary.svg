@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" role="img" aria-label="Before vs After: Ad-hoc local agent panels versus Home Console fail-closed LAN control plane">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="leftCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E1320"/>
+      <stop offset="100%" stop-color="#16101B"/>
+    </linearGradient>
+    <linearGradient id="rightCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0D1F2D"/>
+      <stop offset="100%" stop-color="#0E172A"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="410" rx="16" fill="url(#bg)"/>
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#F8FAFC" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800">Why Local AI Agents Break in Production — And How Home Console Isolates Authority</text>
+  <text x="32" y="59" fill="#94A3B8" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12.5">Browser never executes agents or sees plaintext gateway secrets · Single live queue shared with Telegram</text>
+
+  <!-- LEFT: BEFORE -->
+  <rect x="28" y="78" width="434" height="278" rx="12" fill="url(#leftCard)" stroke="#F43F5E" stroke-opacity="0.45" stroke-width="1.2"/>
+  <rect x="44" y="92" width="212" height="22" rx="11" fill="#3B1222" stroke="#FB7185" stroke-opacity="0.55"/>
+  <text x="150" y="106.5" text-anchor="middle" fill="#FDA4AF" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">AD-HOC LOCAL AGENT UIs</text>
+
+  <rect x="44" y="128" width="402" height="48" rx="8" fill="#231325" stroke="#FB7185" stroke-opacity="0.28"/>
+  <text x="58" y="147" fill="#FDA4AF" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">X  Secrets &amp; Admin Tokens Exposed to Browser</text>
+  <text x="58" y="165" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11">Plaintext API keys, proxy secrets &amp; unguarded 0.0.0.0 LAN ports.</text>
+
+  <rect x="44" y="186" width="402" height="48" rx="8" fill="#231325" stroke="#FB7185" stroke-opacity="0.28"/>
+  <text x="58" y="205" fill="#FDA4AF" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">X  Split-Brain Chat vs. Messaging Channels</text>
+  <text x="58" y="223" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11">Web chat races Telegram turns; dropped SSE streams lose replies.</text>
+
+  <rect x="44" y="244" width="402" height="48" rx="8" fill="#231325" stroke="#FB7185" stroke-opacity="0.28"/>
+  <text x="58" y="263" fill="#FDA4AF" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">X  Unsafe Edits &amp; Ghost Memory Artifacts</text>
+  <text x="58" y="281" fill="#CBD5E1" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11">SSRFable model discovery, broken YAML reloads &amp; undeleted vectors.</text>
+
+  <text x="44" y="334" fill="#FCA5A5" font-family="ui-monospace, Consolas, monospace" font-size="10.5">Result: token leaks, split queues &amp; fragile SSH babysitting</text>
+
+  <!-- CENTER ARROW -->
+  <path d="M468 217 L492 217" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+  <polygon points="498,217 489,211 489,223" fill="#38BDF8"/>
+
+  <!-- RIGHT: AFTER -->
+  <rect x="502" y="78" width="430" height="278" rx="12" fill="url(#rightCard)" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="1.2"/>
+  <rect x="518" y="92" width="256" height="22" rx="11" fill="#0B2E43" stroke="#38BDF8" stroke-opacity="0.6"/>
+  <text x="646" y="106.5" text-anchor="middle" fill="#7DD3FC" font-family="ui-monospace, Consolas, monospace" font-size="10.5" font-weight="700">HOME CONSOLE · AUTHORITY BOUNDARY</text>
+
+  <rect x="518" y="128" width="398" height="48" rx="8" fill="#0F2638" stroke="#38BDF8" stroke-opacity="0.35"/>
+  <text x="532" y="147" fill="#7DD3FC" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">✓  Fail-Closed Auth &amp; Server-Side Vault</text>
+  <text x="532" y="165" fill="#E2E8F0" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11">LAN/Owner SHA-256 split, masked keys, SSRF guard, zero plaintext return.</text>
+
+  <rect x="518" y="186" width="398" height="48" rx="8" fill="#0F2638" stroke="#34D399" stroke-opacity="0.35"/>
+  <text x="532" y="205" fill="#6EE7B7" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">✓  Single Live Session Queue (/chat)</text>
+  <text x="532" y="223" fill="#E2E8F0" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11">SSE replay + dedup shared with Telegram, voice/file &amp; approval cards.</text>
+
+  <rect x="518" y="244" width="398" height="48" rx="8" fill="#0F2638" stroke="#A78BFA" stroke-opacity="0.35"/>
+  <text x="532" y="263" fill="#DDD6FE" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700">✓  9-Module Ops &amp; Coordinated Purge (/manage)</text>
+  <text x="532" y="281" fill="#E2E8F0" font-family="ui-sans-serif, -apple-system, Segoe UI, sans-serif" font-size="11">Hot models, billing, RO SQLite audit, Mihomo YAML &amp; MR-Mem /forget.</text>
+
+  <text x="518" y="334" fill="#7DD3FC" font-family="ui-monospace, Consolas, monospace" font-size="10.5">149/149 tests · Next.js 16 + Node 22 · Warm Paper / Warm Ink UX</text>
+
+  <!-- Footer bar -->
+  <rect x="28" y="368" width="904" height="28" rx="7" fill="#111C30" stroke="#334155"/>
+  <text x="480" y="386" text-anchor="middle" fill="#CBD5E1" font-family="ui-monospace, Consolas, monospace" font-size="11">Browser / HomeHub-Android  --&gt;  home-console (Auth + Capability Boundary)  --&gt;  Agent Gateway · RO SQLite · Model/Proxy Ops</text>
+</svg>

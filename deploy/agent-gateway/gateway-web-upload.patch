@@ -1,0 +1,56 @@
+--- gateway-1.5.mjs	2026-11-29 07:35:13.829348800 +0200
++++ new/gateway-1.5.mjs	2026-11-29 07:37:18.043577200 +0200
+@@ -1464,6 +1464,44 @@
+   });
+ }
+ 
++// The console's uploads (lan.mjs /chat/send): pictures, files and a voice message recorded in the browser,
++// saved and described like Telegram's above. Runs on the reply queue; returns what answer() takes.
++async function webUpload({ text, files, voiceNote }) {
++  const sections = [];
++  const images = [];
++  const imagePaths = [];
++  let spoken = '';
++  if (voiceNote) {
++    if (!voice.ready) throw Error('语音识别服务未配置');
++    if (voiceNote.data.length > maxMediaBytes) throw Error('语音太长');
++    spoken = (await voice.transcribeLong(voiceNote.data, voiceNote.duration || 0, 600)).text;
++  }
++  for (const file of files) {
++    const image = IMAGE_MIMES.includes(file.mimeType);
++    const limit = image ? maxImageBytes : maxMediaBytes;
++    if (file.data.length > limit) { sections.push(`[用户发来的 ${attachments.safeName(file.name)} 超过 ${limit >> 20} MiB，没有收下，告诉用户]`); continue; }
++    if (image) {
++      imagePaths.push(await attachments.saveIncoming(file.name, file.data));
++      images.push({ type: 'image', mimeType: file.mimeType, data: file.data.toString('base64') });
++    } else if (file.mimeType.startsWith('audio/')) sections.push(await audioSection(file.name, file.data, 0));
++    else sections.push(await attachments.describeIncoming({ name: file.name, mime: file.mimeType, data: file.data }));
++  }
++  const see = canSeeImages();
++  if (imagePaths.length) {
++    sections.push(`[用户发来 ${imagePaths.length} 张图片，已保存：${imagePaths.join('、')}（改图时可作参考图）]`
++      + (see ? '' : '\n当前模型看不到图片内容；告诉用户在顶栏换成能看图的模型。'));
++  }
++  const said = [text, spoken].filter(Boolean).join('\n');
++  const onlyImages = files.length > 0 && imagePaths.length === files.length;
++  const head = said || (onlyImages ? (files.length > 1 ? '请看看这些图片。' : '请看看这张图片。') : (files.length > 1 ? '我发给你几个文件。' : '我发给你一个文件。'));
++  return {
++    prompt: sections.length ? head + '\n\n' + sections.join('\n\n') : head,
++    options: see && images.length ? { images } : {},
++    display: said || '（发来附件）',
++    replyVoice: Boolean(voiceNote),
++  };
++}
++
+ // Albums arrive as separate updates sharing media_group_id; answer them once, together.
+ const albums = new Map();
+ function collectAlbum(ctx) {
+@@ -1576,7 +1614,7 @@
+   token: process.env.AGENT_LAN_TOKEN,
+   getActive: () => active,
+   isRunning: () => running,
+-  enqueue, answer, workspace: cwd, clean: stripMemoryBlocks,
++  enqueue, answer, workspace: cwd, clean: stripMemoryBlocks, upload: webUpload,
+   newSession: async () => {
+     await activate(SessionManager.create(cwd), active.session.model.id);
+     return sessionNotice(false);

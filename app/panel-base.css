@@ -1,0 +1,50 @@
+/* 面板底座 v2 · 暖纸浅色 × 暖墨深色双模（与 HomeHub-Android 严格统一）
+   只管四样：颜色变量、字体与字号阶梯、圆角间距、回总入口的顶栏（.pb-hub）。各面板把自己的变量名映射到 --pb-*。
+   颜色只表示含义：accent=可点/进行中，warn=在等/要注意，ok=好转/完成，bad=出错/变差；
+   行情涨跌另用 mkt-up(红)/mkt-down(绿)，和好坏分开。 */
+:root{
+  --pb-bg:#F8F7F3;--pb-panel:#FFFFFF;--pb-field:#FFFFFF;--pb-hover:#F1EFE8;
+  --pb-ink:#1D1D1C;--pb-muted:#7D786E;--pb-line:#E2DED3;
+  --pb-accent:#1F3A6B;--pb-accent-ink:#FFFFFF;--pb-accent-soft:#E7EDF7;
+  --pb-warn:#B45309;--pb-ok:#2E6B47;--pb-bad:#C2492D;
+  --pb-mkt-up:#C2492D;--pb-mkt-down:#2E6B47;
+  --pb-hub-bg:#1D1C1A;--pb-hub-ink:#F2EFE9;--pb-hub-on:#312E29;
+  --pb-font:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --pb-mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,"SF Mono",Menlo,monospace;
+  --pb-fs-xs:12px;--pb-fs-sm:13px;--pb-fs:14px;--pb-fs-md:16px;--pb-fs-lg:20px;--pb-fs-xl:28px;
+  --pb-r:6px;--pb-r-lg:8px;--pb-gap:16px;
+  color-scheme:light dark;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --pb-bg:#141311;--pb-panel:#1E1D1A;--pb-field:#181714;--pb-hover:#282622;
+  --pb-ink:#F2EFE9;--pb-muted:#A7A196;--pb-line:#34312C;
+  --pb-accent:#7CA6E8;--pb-accent-ink:#141311;--pb-accent-soft:#202B3D;
+  --pb-warn:#E8A15A;--pb-ok:#5BC27A;--pb-bad:#E57A62;
+  --pb-mkt-up:#E57A62;--pb-mkt-down:#5BC27A;
+  --pb-hub-bg:#0F0E0D;--pb-hub-ink:#F2EFE9;--pb-hub-on:#282622;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --pb-bg:#141311;--pb-panel:#1E1D1A;--pb-field:#181714;--pb-hover:#282622;
+  --pb-ink:#F2EFE9;--pb-muted:#A7A196;--pb-line:#34312C;
+  --pb-accent:#7CA6E8;--pb-accent-ink:#141311;--pb-accent-soft:#202B3D;
+  --pb-warn:#E8A15A;--pb-ok:#5BC27A;--pb-bad:#E57A62;
+  --pb-mkt-up:#E57A62;--pb-mkt-down:#5BC27A;
+  --pb-hub-bg:#0F0E0D;--pb-hub-ink:#F2EFE9;--pb-hub-on:#282622;
+  color-scheme:dark;
+}
+.pb-hub{position:sticky;top:0;z-index:1000;display:flex;flex-wrap:nowrap;margin:0;border:0;align-items:center;gap:2px;height:40px;padding:0 16px;
+  background:var(--pb-hub-bg);color:var(--pb-hub-ink);font:400 var(--pb-fs) var(--pb-font);overflow-x:auto;scrollbar-width:none}
+.pb-hub::-webkit-scrollbar{display:none}
+.pb-hub b{font-weight:600;margin-right:12px;white-space:nowrap}
+.pb-hub a{color:inherit!important;text-decoration:none!important;border:0!important;padding:5px 10px;border-radius:var(--pb-r);opacity:.78;white-space:nowrap}
+.pb-hub a:hover{opacity:1;background:var(--pb-hub-on)}
+.pb-hub a[aria-current]{opacity:1;background:var(--pb-hub-on);font-weight:600}
+.pb-hub a:focus-visible,.pb-hub button:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
+.pb-hub-btn{background:transparent;color:inherit;border:1px solid rgba(255,255,255,.16);border-radius:var(--pb-r);padding:3px 9px;font-size:12px;white-space:nowrap;opacity:.85;line-height:1.4}
+.pb-hub-btn:hover{opacity:1;background:var(--pb-hub-on)}
+.pb-num{font-family:var(--pb-mono);font-variant-numeric:tabular-nums}
+@media (max-width:480px){.pb-hub{padding:0 4px}.pb-hub b{display:none}.pb-hub a{padding:5px 6px}}

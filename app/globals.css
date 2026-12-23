@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "./panel-base.css";
+
+/* The chat and the manage pages share the panel base (--pb-*). The old names stay as aliases so
+   the panels moved over from pi-web keep working unchanged. */
+:root {
+  --bg: var(--pb-bg); --bg-panel: var(--pb-panel); --bg-hover: var(--pb-hover);
+  --text: var(--pb-ink); --text-muted: var(--pb-muted); --text-dim: var(--pb-muted);
+  --border: var(--pb-line); --accent: var(--pb-accent); --user-bg: var(--pb-accent-soft);
+  color-scheme: light dark;
+}
+html, body { background: var(--pb-bg); color: var(--pb-ink); font-family: var(--pb-font); margin: 0; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+select option, select optgroup { background-color: var(--pb-field); color: var(--pb-ink); }
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Markdown in replies and skill files. */
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md table, .md blockquote { margin: 0.5em 0; }
+.md ul { list-style: disc; padding-left: 1.4em; }
+.md ol { list-style: decimal; padding-left: 1.4em; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 600; margin: 0.8em 0 0.4em; }
+.md h1 { font-size: 1.25em; } .md h2 { font-size: 1.15em; } .md h3 { font-size: 1.05em; }
+.md a { color: var(--pb-accent); text-decoration: underline; }
+.md code { font-family: var(--pb-mono); font-size: 0.9em; background: var(--pb-hover); border-radius: 4px; padding: 0 0.25em; }
+.md pre { background: var(--pb-hover); border-radius: var(--pb-r); padding: 0.6em 0.8em; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md blockquote { border-left: 3px solid var(--pb-line); padding-left: 0.7em; color: var(--pb-muted); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--pb-line); padding: 0.25em 0.5em; }
+.md hr { border-color: var(--pb-line); margin: 0.8em 0; }

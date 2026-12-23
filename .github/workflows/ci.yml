@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Secret & personal host guard
+        run: |
+          if grep -RInE "(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{20,}|AIza[a-zA-Z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|tail[0-9a-f]{5,}\.ts\.net)" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.next --exclude=ci.yml .; then
+            echo "Potential secret or real tailnet hostname detected!"
+            exit 1
+          fi

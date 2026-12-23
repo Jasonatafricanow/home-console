@@ -1,0 +1,150 @@
+--- a/service/gateway-1.5.mjs
++++ b/service/gateway-1.5.mjs
+@@ -284,17 +284,101 @@
+   return { memory, checks, skillReference, files, progress, panel, tools };
+ }
+ 
++let discoveredSkills = [];
++// The prompt the model really got on the last chat turn: the base prompt plus what extensions add in
++// before_agent_start (agent.ts: persona files, memory instructions, state snapshot). It only exists while a
++// run lasts, so it is taken at agent_start. Not kept for incognito chats.
++let lastEffectivePrompt = null;
++function promptParts(text) {
++  const parts = [];
++  for (const name of fs.readdirSync(agentDir).filter(file => file.endsWith('.md')).sort()) {
++    const file = path.join(agentDir, name);
++    try {
++      const content = fs.readFileSync(file, 'utf8');
++      const start = content.trim() ? text.indexOf(content.trim()) : -1;
++      parts.push({ path: file, chars: content.length, modified: fs.statSync(file).mtime.toISOString(), start,
++        length: start >= 0 ? content.trim().length : 0 });
++    } catch {}
++  }
++  return parts;
++}
++// Mounts manifest: what the live chat session really has (tools with their source, extensions, skills, MCP services),
++// written each time a chat session is built, for the pi-web manage console. Never fails the session.
++// In its own folder, so the console mounts only this folder and never the agent dir (auth.json etc.).
++const mountsFile = path.join(agentDir, 'manage-export', 'agent-mounts.json');
++function writeMounts(session, resourceLoader, manager, incognito) {
++  try {
++    const activeNames = new Set(session.getActiveToolNames());
++    const loaded = resourceLoader.getExtensions();
++    const visible = resourceLoader.getSkills().skills;
++    const shown = new Set(visible.map(skill => skill.name));
++    fs.mkdirSync(path.dirname(mountsFile), { recursive: true, mode: 0o700 });
++    saveJson(mountsFile, {
++      version: 1, at: new Date().toISOString(), gateway: 'gateway-1.5.mjs',
++      session: incognito ? null : manager.getSessionId(), incognito,
++      model: { provider: session.model.provider, id: session.model.id },
++      thinkingLevel: session.thinkingLevel,
++      // The base prompt the session was built with; each turn may still add recalled memory and state.
++      systemPrompt: session.systemPrompt,
++      effectivePrompt: lastEffectivePrompt,
++      contextFiles: resourceLoader.getAgentsFiles().agentsFiles.map(file => ({ path: file.path, content: file.content })),
++      systemPromptSource: resourceLoader.getSystemPromptSource()?.path ?? null,
++      appendSystemPromptSources: resourceLoader.getAppendSystemPromptSources().map(source => source.path),
++      tools: session.getAllTools().map(tool => ({ name: tool.name, active: activeNames.has(tool.name), exposure: tool.exposure,
++        source: tool.sourceInfo?.source, path: tool.sourceInfo?.path, description: String(tool.description || ''),
++        parameters: tool.parameters })),
++      // Every model the chat can switch to (/model), grouped by provider; credentials only as yes/no.
++      providers: [...new Set(modelCatalog.map(item => item.provider))].map(id => ({
++        id, title: providerTitle(id), auth: runtime.hasConfiguredAuth(id), oauth: runtime.isUsingOAuth(id),
++        subscription: subscriptionProviders.has(id),
++        models: modelCatalog.filter(item => item.provider === id).map(item => ({ alias: item.alias, id: item.model.id, name: item.model.name })),
++      })),
++      defaultModel: { provider: defaultModel.provider, id: defaultModel.id },
++      taskModel: process.env.AGENT_TASK_MODEL || 'qwen',
++      extensions: loaded.extensions.map(ext => ({ path: ext.path, tools: [...ext.tools.keys()], commands: [...ext.commands.keys()] })),
++      extensionErrors: loaded.errors.map(error => ({ path: error.path, error: String(error.error).slice(0, 300) })),
++      skills: {
++        core: skillIndex.core, packs: skillPacks,
++        mounted: visible.map(skill => ({ name: skill.name, path: skill.filePath, description: String(skill.description || '').slice(0, 240) })),
++        hidden: discoveredSkills.filter(skill => !shown.has(skill.name)),
++      },
++      mcp: services.mcpServices ? services.mcpServices() : [],
++      conditional: { image: Boolean(cloudImage.ready), browser: Boolean(browser.ready), voice: Boolean(typeof voice.ready === 'function' ? voice.ready() : voice.ready) },
++    });
++  } catch (error) {
++    console.error('mounts manifest:', error.message);
++  }
++}
++
++// After a model or thinking switch, which keeps the session but changes what the manifest reports.
++function refreshMounts() {
++  if (active?.resourceLoader) writeMounts(active.session, active.resourceLoader, active.manager, active.incognito);
++}
++
+ async function buildSession(manager, model, bundle) {
+   const visibleSkills = new Set([...skillIndex.core, ...skillPacks.flatMap(pack => skillIndex.packs[pack] || [])]);
+   const resourceLoader = new DefaultResourceLoader({
+     cwd, agentDir,
+     ...(routeSmoke && process.env.AGENT_ROUTE_SKILLS
+       ? { additionalSkillPaths: [process.env.AGENT_ROUTE_SKILLS] } : {}),
+-    skillsOverride: result => ({ ...result, skills: result.skills.filter(skill => visibleSkills.has(skill.name)) }),
++    skillsOverride: result => {
++      discoveredSkills = result.skills.map(skill => ({ name: skill.name, path: skill.filePath }));
++      return { ...result, skills: result.skills.filter(skill => visibleSkills.has(skill.name)) };
++    },
+   });
+   await resourceLoader.reload();
+   const { session } = await createAgentSession({ cwd, model, modelRuntime: runtime, sessionManager: manager,
+     resourceLoader, customTools: bundle.tools });
++  session.subscribe(event => {
++    if (event.type !== 'agent_start' || session !== active?.session || active.incognito) return;
++    try {
++      const text = session.systemPrompt;
++      lastEffectivePrompt = { at: new Date().toISOString(), text, parts: promptParts(text) };
++      refreshMounts();
++    } catch (error) {
++      console.error('mounts manifest (prompt):', error.message);
++    }
++  });
+   try {
+     await session.bindExtensions({});
+     session.setActiveToolsByName([...new Set([...session.getActiveToolNames(), 'grep', 'find', 'ls'])]);
+@@ -312,7 +396,8 @@
+   const bundle = toolBundle(manager, incognito);
+   const { session, resourceLoader } = await buildSession(manager, model, bundle);
+   active?.session.dispose();
+-  active = { manager, memory: bundle.memory, bundle, session, incognito, skills: resourceLoader.getSkills().skills.map(skill => skill.name) };
++  active = { manager, memory: bundle.memory, bundle, session, incognito, resourceLoader, skills: resourceLoader.getSkills().skills.map(skill => skill.name) };
++  refreshMounts();
+   if (!routeSmoke) saveCurrentSession();
+ }
+ 
+@@ -680,6 +765,7 @@
+   if (!same) {
+     await active.session.setModel(entry.model);
+     saveCurrentSession();
++    refreshMounts();
+   }
+   return { same, notice: switchNotice(entry, { thinking: thinkingFromSession(active.session) }), scope: scopeAfterSelect(modelCatalog, entry) };
+ }
+@@ -690,6 +776,7 @@
+   const think = name.match(/^(?:think|思考)\s+(off|minimal|low|medium|high|xhigh|max)$/);
+   if (think) {
+     active.session.setThinkingLevel(think[1]);
++    refreshMounts();
+     return sendModelPicker(ctx, { scope: 'home', notice: `思考等级：${THINKING_LEVEL_LABELS[active.session.thinkingLevel] || active.session.thinkingLevel}` });
+   }
+   const selected = models.get(name) || modelCatalog.find(item => item.model === configuredModel(name) || item.model.id === name);
+@@ -768,6 +855,7 @@
+   if (parsed.type === 'thinking') {
+     const apply = () => updateModelPicker(ctx, async () => {
+       active.session.setThinkingLevel(parsed.level);
++      refreshMounts();
+       const level = active.session.thinkingLevel;
+       const entry = modelCatalog.find(item => isCurrentEntry(item, active.session.model));
+       await sendModelPicker(ctx, { scope: entry ? scopeAfterSelect(modelCatalog, entry) : 'home', edit: true,
+--- a/service/service-tools.mjs
++++ b/service/service-tools.mjs
+@@ -264,5 +264,7 @@
+       }),
+     );
+   }
+-  return { tools, beginTurn: () => { webCalls = 0; } };
++  // What is wired, for the mounts manifest: service names and their allowed tools (never URLs or tokens).
++  const mcpServices = () => [...targets].map(([name, config]) => ({ name, allowed: [...config.allowed].sort() }));
++  return { tools, mcpServices, beginTurn: () => { webCalls = 0; } };
+ }
