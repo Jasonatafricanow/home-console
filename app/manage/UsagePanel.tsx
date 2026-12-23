@@ -64,7 +64,7 @@ function AgentUsage({ agentId, agentName }: { agentId?: string; agentName: strin
         {card(`近 ${report.days} 天`, report.totals.period)}
       </div>
       <p className="mg-mute text-xs">
-        花费只算按量付费的（{report.paidProviders.join("、")}）；订阅模型的 token 照算，金额按标价折算、不计入花费。数据来自{agentName}的会话记录，按北京时间分日；首字延迟是中位数，11-20 起才开始记录。
+        花费只算按量付费的（{report.paidProviders.join("、")}）；订阅模型的 token 照算，金额按标价折算、不计入花费。数据来自{agentName}的会话记录，按本地日历分日；首字延迟为中位数统计。
       </p>
       <section>
         <h2 className="mb-1 font-semibold">按模型</h2>

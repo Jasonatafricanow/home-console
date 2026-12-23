@@ -44,7 +44,8 @@ Automated verification runs in GitHub Actions (`.github/workflows/ci.yml`) on No
 | Suite | Command | Coverage |
 | :--- | :--- | :--- |
 | TypeScript strict check | `npm run typecheck` | Full App Router + `lib/` type contract (`tsc --noEmit`) |
-| Unit & Security Contract Tests | `npm test` | **149 tests** across `lib/*.test.mjs`, `app/**/*.test.mjs`, `deploy/**/*.test.mjs` (auth, throttling, CSRF/origin, SSRF, YAML masking, vault non-plaintext, SSE card merge, StateBar/SQLite RO views, delete preview, billing sync) |
+| Unit & Security Contract Tests | `npm test` | **149 tests** across `lib/*.test.mjs` and `app/**/*.test.mjs` (auth, throttling, CSRF/origin, SSRF, YAML masking, vault non-plaintext, SSE card merge, StateBar/SQLite RO views, delete preview) |
+| Optional Billing Sync Tests | `node --test deploy/billing/*.test.mjs` | **3 standalone tests** covering `gcp_budget_pubsub_sync.mjs` (`deploy/agent-gateway/lan.test.mjs` is a host-gateway patch suite that imports upstream `redact.mjs` from the agent gateway runtime and is not run inside the standalone `home-console` tree) |
 | Production Bundle | `npm run build` | Next.js 16 Turbopack full route compilation and prerender check |
 | Secret / Tailnet Leak Guard | CI `grep` gate | Blocks accidental API keys, private PEM blocks, or real `tail*.ts.net` hostnames |
 
@@ -58,3 +59,4 @@ To keep engineering claims strictly bounded:
 - **Gateway Protocol Coupling**: Live `/chat` SSE replay, vault operations, and errand runners depend on an upstream agent runtime implementing the `deploy/agent-gateway/lan.mjs` contract. Without a live gateway, `home-console` degrades gracefully to read-only session transcript browsing.
 - **No End-to-End Browser CI**: Unit tests verify SSR rendering, route handlers, and security invariants directly, while multi-browser Playwright E2E regression in CI is intentionally deferred to keep CI fast and deterministic.
 - **Read-Only Telemetry Projections**: StateBar, Nutrition, WorkBench, and MR-Mem SQLite views are opened read-only (except explicit audited StateBar corrections / MR-Mem `/forget` API calls); `home-console` never owns schema migrations for upstream databases.
+- **Chinese-First UI (`zh-CN`)**: The `/chat` and `/manage` frontend UI currently ships with Chinese-first labels and status messages; full multi-language i18n is not yet implemented.
