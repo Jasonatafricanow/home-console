@@ -5,7 +5,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-339933)](https://nodejs.org/)
 
-[English](README.md) | 简体中文 · 移动端搭档：**[HomeHub-Android](https://github.com/Jasonatafricanow/HomeHub-Android)**
+[English](README.md) | 简体中文 · [llms.txt](llms.txt) · 移动端搭档：**[HomeHub-Android](https://github.com/Jasonatafricanow/HomeHub-Android)**
 
 **面向自托管家庭服务器 / NAS 的 fail-closed 局域网 AI 控制面与多身份实时对话台——网关令牌、加密保险柜与宿主凭据绝不暴露给浏览器。**
 

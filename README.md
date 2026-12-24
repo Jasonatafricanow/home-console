@@ -5,7 +5,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-339933)](https://nodejs.org/)
 
-English | [简体中文](README.zh-CN.md) · Mobile companion: **[HomeHub-Android](https://github.com/Jasonatafricanow/HomeHub-Android)**
+English | [简体中文](README.zh-CN.md) · [llms.txt](llms.txt) · Mobile companion: **[HomeHub-Android](https://github.com/Jasonatafricanow/HomeHub-Android)**
 
 **A fail-closed LAN control plane and live multi-agent chat console for self-hosted AI gateways — zero gateway tokens or host secrets ever reach the browser.**
 

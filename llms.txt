@@ -1,0 +1,70 @@
+# home-console
+
+> Fail-closed Next.js 16 LAN control plane and live multi-agent chat console for self-hosted AI gateways — zero gateway tokens, vault secrets, or host credentials ever reach the browser.
+
+Layer **L4 · Control Surfaces** in the `Jasonatafricanow` 5-layer local-first personal AI stack (paired with mobile companion `HomeHub-Android` and upstream `deploy/agent-gateway/lan.mjs` agent gateways). Runs standalone on loopback (`127.0.0.1:30141`) behind a reverse proxy/gateway or directly on LAN (`npm run start:lan`) via Node 22 / Docker, degrading gracefully to read-only session browsing when no live gateway is attached.
+
+**Explicit Non-Goals:** Single-host/household scale only (process-local auth throttling; no multi-replica Redis session store); never executes agents locally or owns upstream SQLite schema migrations (`StateBar`, `Nutrition`, `WorkBench`, `MR-Mem`); no multi-browser Playwright E2E CI; frontend UI labels are currently Chinese-first (`zh-CN`).
+
+## Core Invariants & Surfaces
+
+- **Fail-Closed LAN Auth & Request Guard (`proxy.ts`, `lib/web-auth.ts`, `lib/request-security.ts`, `lib/auth-throttle.ts`)**: `npm run start:lan` and `proxy.ts` refuse non-loopback serving unless `PI_WEB_PASSWORD` or a `>=32`-char `PI_WEB_GATEWAY_TOKEN` is set; non-loopback API requests enforce same-origin/host validation, and login + HTTP Basic share per-failure throttling.
+- **Shared Telegram Live Queue (`/chat`, `deploy/agent-gateway/lan.mjs`)**: Browser turns enter the exact same single live reply queue as Telegram with numbered SSE reconnect replay (800-event buffer), client-ID dedup, voice/image/file uploads, slash commands, and inline governance/approval/noVNC takeover cards.
+- **Masked Hot-Reload `models.json` & SSRF Guard (`lib/agent-models.ts`, `lib/url-security.ts`)**: Provider API keys are masked on read and unmasked server-side only on save (retaining 30 backups) with zero-restart gateway reload; upstream model discovery rejects loopback, RFC 1918, link-local/metadata (`169.254.169.254`), and CGNAT/Tailscale (`100.64.0.0/10`) targets.
+- **Server-Side Encrypted Vault & Token Split (`lib/agent-gateway.ts`, `/api/manage/vault`, `/api/manage/browser/direct`)**: Routine chat/reads use the agent LAN Bearer token; mutating ops send `X-Console-Owner` while the gateway stores only its SHA-256 digest. Plaintext cards, logins, and API keys never reach the browser or LLM context.
+- **Read-Only SQLite Telemetry & Coordinated Purge (`lib/sqlite-readonly.ts`, `lib/memory-forget.ts`, `lib/checkpoint-purge.ts`)**: Opens `StateBar`, `Nutrition`, `WorkBench`, and `MR-Mem` SQLite databases read-only (with `immutable=1` fallback for `:ro` WAL mounts); session deletion requires a preview and coordinates `MR-Mem` `POST /forget` plus shadow-git checkpoint purging.
+- **Mihomo YAML Validation & Rollback Backups (`lib/mihomo-config.ts`, `lib/mihomo-fuse.ts`, `lib/atomic-file.ts`)**: Validates YAML structure, preserves required `tun.exclude-interface` entries and secret placeholders, and writes timestamped rollback backups before applying changes.
+- **9-Module Management Plane (`/manage`)**: Overview/Runners, Models, Keys & Usage (plus optional zero-dep GCP Budget Pub/Sub sync in `deploy/billing/`), Diagnostics, StateBar Audit, Network (Mihomo/Docker), Vault, Artifacts & Sessions, Runtime & Mounts, and embedded Knowledge Atlas.
+
+## Reading Guide (Start Here by Question)
+
+- **Want trust boundaries, fail-closed security invariants, and explicit open limits?** → Read [docs/ARCHITECTURE_AND_BOUNDARIES.md](https://github.com/Jasonatafricanow/home-console/blob/master/docs/ARCHITECTURE_AND_BOUNDARIES.md)
+- **Want the full server-side environment variable catalog?** → Read [docs/CONFIGURATION.md](https://github.com/Jasonatafricanow/home-console/blob/master/docs/CONFIGURATION.md)
+- **Want per-tab `/manage` authority rules, artifact keep-marks, and cleanup semantics?** → Read [MANAGE.md](https://github.com/Jasonatafricanow/home-console/blob/master/MANAGE.md)
+- **Want the upstream agent gateway LAN channel, SSE queue, and `X-Console-Owner` SHA-256 protocol?** → Read [deploy/agent-gateway/README.md](https://github.com/Jasonatafricanow/home-console/blob/master/deploy/agent-gateway/README.md)
+- **Want Next.js 16 request auth/proxy behavior and contributor guardrails?** → Inspect [proxy.ts](https://github.com/Jasonatafricanow/home-console/blob/master/proxy.ts) and [AGENTS.md](https://github.com/Jasonatafricanow/home-console/blob/master/AGENTS.md)
+
+**Authority Order:** current source code (`proxy.ts`, `lib/`, `app/`) → executable tests & `package.json` → [docs/ARCHITECTURE_AND_BOUNDARIES.md](https://github.com/Jasonatafricanow/home-console/blob/master/docs/ARCHITECTURE_AND_BOUNDARIES.md) & [MANAGE.md](https://github.com/Jasonatafricanow/home-console/blob/master/MANAGE.md) → `deploy/` integration notes.
+
+**Do-Not-Confuse / Trap Warnings:**
+- Default Git branch is **`master`** (not `main`).
+- Next.js 16 uses `proxy.ts` instead of `middleware.ts`, and `AGENTS.md` begins with an auto-maintained `<!-- BEGIN:nextjs-agent-rules --> ... <!-- END:nextjs-agent-rules -->` block — keep it intact and consult `node_modules/next/dist/docs/` for Next.js 16 APIs.
+- `deploy/agent-gateway/lan.test.mjs` imports upstream gateway `redact.mjs` and is NOT run in standalone `home-console` CI.
+
+## Quickstart & Verification
+
+Requires **Node.js `>= 22.19.0`**:
+
+```bash
+npm ci
+npm run typecheck                       # Strict TypeScript check (tsc --noEmit)
+npm test                                # 149 unit & security contract tests
+npm run build                           # Next.js 16 Turbopack production build
+node --test deploy/billing/*.test.mjs   # 3 optional GCP billing sync tests
+```
+
+Run locally or on LAN:
+
+```bash
+npm run dev                             # http://127.0.0.1:30151
+npm start                               # loopback http://127.0.0.1:30141
+PI_WEB_PASSWORD="change-me" npm run start:lan  # fail-closed LAN bind on 0.0.0.0:30141
+```
+
+## Documentation
+
+- [AGENTS.md](https://github.com/Jasonatafricanow/home-console/blob/master/AGENTS.md): Next.js 16 agent rules plus fail-closed auth, vault, RO SQLite, and verification invariants.
+- [docs/ARCHITECTURE_AND_BOUNDARIES.md](https://github.com/Jasonatafricanow/home-console/blob/master/docs/ARCHITECTURE_AND_BOUNDARIES.md): Trust boundaries, security invariants, verification matrix, and honest limits.
+- [docs/CONFIGURATION.md](https://github.com/Jasonatafricanow/home-console/blob/master/docs/CONFIGURATION.md): Complete server-side environment variable catalog.
+- [README.md](https://github.com/Jasonatafricanow/home-console/blob/master/README.md): English product overview, capabilities, and quickstart.
+- [README.zh-CN.md](https://github.com/Jasonatafricanow/home-console/blob/master/README.zh-CN.md): Chinese mirror of the README.
+- [MANAGE.md](https://github.com/Jasonatafricanow/home-console/blob/master/MANAGE.md): Per-module operational rules and read/write boundaries.
+- [deploy/agent-gateway/README.md](https://github.com/Jasonatafricanow/home-console/blob/master/deploy/agent-gateway/README.md): Gateway mounts manifest, LAN channel, and `models.json` hot-reload patches.
+
+## Optional
+
+- [deploy/billing/README.md](https://github.com/Jasonatafricanow/home-console/blob/master/deploy/billing/README.md): Optional zero-dependency GCP Budget Pub/Sub sync setup.
+- [proxy.ts](https://github.com/Jasonatafricanow/home-console/blob/master/proxy.ts): Next.js 16 fail-closed request auth, origin/host validation, and throttle proxy.
+- [next.config.ts](https://github.com/Jasonatafricanow/home-console/blob/master/next.config.ts): Standalone build, `PI_WEB_BASE_PATH`, and body-size configuration.
+- [Dockerfile](https://github.com/Jasonatafricanow/home-console/blob/master/Dockerfile): Production container build definition.
+- [Portfolio Master Guide (Jasonatafricanow)](https://github.com/Jasonatafricanow/Jasonatafricanow/blob/main/llms.txt): Cross-repo reading map for all 20 repositories in the stack.
