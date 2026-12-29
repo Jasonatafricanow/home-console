@@ -26,13 +26,13 @@ A management and chat console for Pi agents that run through their own gateways 
 | `PI_WEB_GATEWAY_TOKEN` / `PI_WEB_GATEWAY_HEADER` | shared header secret (`>= 32` chars) accepted from a trusted reverse proxy (`x-pi-web-gateway` by default) |
 | `PI_WEB_ALLOWED_HOSTS` / `PI_WEB_HOSTNAME` | allowed external hostnames beyond loopback and LAN private IPs |
 | `PI_WEB_SESSION_COOKIE` / `PI_WEB_SESSION_MAX_AGE` | session cookie name and lifetime |
-| `PI_WEB_MRMEM_URL` / `PI_WEB_MRMEM_TOKEN` / `PI_WEB_MRMEM_SCOPES` / `PI_WEB_MRMEM_DB` | MR-Mem vector service (`POST /forget` on session delete) and read-only SQLite memory browser |
+| `PI_WEB_MRMEM_URL` / `PI_WEB_MRMEM_TOKEN` / `PI_WEB_MRMEM_ADMIN_TOKEN` / `PI_WEB_MRMEM_USER_ID` / `PI_WEB_MRMEM_SCOPES` / `PI_WEB_MRMEM_DB` | MR-Mem TrueSpan v4.1 service (`POST /v1/memory/session_search` preview & `POST /v1/memory/purge` cascade delete on session removal) and read-only TrueSpan SQLite memory browser |
 | `PI_WEB_ARTIFACT_ROOTS` / `PI_WEB_ARTIFACT_INDEX` / `PI_WEB_ARTIFACT_STALE_DAYS` | artifact folders, keep-mark index (`~/.pi-web/artifacts.json`), and stale threshold (default 14 days) |
 | `PI_WEB_MEDIA_ROOTS` | folders whose images a session names are shown inline in `/chat` (default: `PI_WEB_ARTIFACT_ROOTS`) |
 | `PI_WEB_CHECKPOINT_GIT_DIR` / `PI_WEB_CHECKPOINT_WORKTREE` | shadow-git checkpoint repository and worktree purged when files are deleted (`lib/checkpoint-purge.ts`) |
 | `PI_WEB_MOUNTS_FILE` | gateway mounts manifest (default `<agent dir>/agent-mounts.json`) |
 | `PI_WEB_SKILL_CATALOG` | agent workflow catalog (`skill-catalog.json`) for Runtime & Mounts › Skills |
-| `PI_WEB_STATEBAR_DB` / `PI_WEB_STATEBAR_URL` / `PI_WEB_STATEBAR_TOKEN` | StateBar SQLite (opened read-only with `immutable=1` fallback when `-shm` cannot be created) and REST API |
+| `PI_WEB_STATEBAR_DB` / `PI_WEB_STATEBAR_SUBJECT` / `PI_WEB_STATEBAR_URL` / `PI_WEB_STATEBAR_TOKEN` | StateBar SQLite (`subject_id` isolated, opened read-only with `immutable=1` fallback when `-shm` cannot be created) and REST API |
 | `PI_WEB_NUTRITION_DB` / `PI_WEB_NUTRITION_URL` | nutrition tracker read-only SQLite and dashboard URL |
 | `PI_WEB_WORKBENCH_DB` / `PI_WEB_REQUIREMENTS_PROJECT` / `PI_WEB_WORKBENCH_URL` / `PI_WEB_WORKBENCH_STATUS_TOKEN` / `PI_WEB_WORKBENCH_DASHBOARD_URL` | Agent-WorkBench SQLite (for requirements note; counts all open items while listing up to 200; under `:ro` WAL mounts falls back to `immutable=1` until checkpointed), read-only status, and dashboard link |
 | `PRIMARY_AGENT_LAN_URL` / `PRIMARY_AGENT_LAN_TOKEN` / `PRIMARY_AGENT_OWNER_TOKEN` | Primary agent gateway LAN channel (`deploy/agent-gateway/lan.mjs`) for `/chat`, models, Gemini, keys, vault, skills, and direct input (owner token sent via `X-Console-Owner`) |

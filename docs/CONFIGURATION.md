@@ -27,7 +27,7 @@
 
 | Variable | Description |
 |---|---|
-| `PI_WEB_MRMEM_URL` / `PI_WEB_MRMEM_TOKEN` / `PI_WEB_MRMEM_SCOPES` / `PI_WEB_MRMEM_DB` | MR-Mem vector service (`POST /forget`) and read-only SQLite browser. |
+| `PI_WEB_MRMEM_URL` / `PI_WEB_MRMEM_TOKEN` / `PI_WEB_MRMEM_ADMIN_TOKEN` / `PI_WEB_MRMEM_USER_ID` / `PI_WEB_MRMEM_SCOPES` / `PI_WEB_MRMEM_DB` | MR-Mem TrueSpan v4.1 service (`POST /v1/memory/session_search` preview & `POST /v1/memory/purge` cascade delete) and read-only TrueSpan SQLite browser. |
 | `PI_WEB_ARTIFACT_ROOTS` / `PI_WEB_ARTIFACT_INDEX` / `PI_WEB_ARTIFACT_STALE_DAYS` | Artifact roots, keep-mark index file, and stale threshold (default 14 days). |
 | `PI_WEB_MEDIA_ROOTS` | Allowed image roots rendered inline in `/chat` (defaults to `PI_WEB_ARTIFACT_ROOTS`). |
 | `PI_WEB_CHECKPOINT_GIT_DIR` / `PI_WEB_CHECKPOINT_WORKTREE` | Shadow-git checkpoint repository purged when artifacts are deleted. |
@@ -37,7 +37,7 @@
 
 | Variable | Description |
 |---|---|
-| `PI_WEB_STATEBAR_DB` / `PI_WEB_STATEBAR_URL` / `PI_WEB_STATEBAR_TOKEN` | StateBar read-only SQLite path and REST API for audit/corrections. |
+| `PI_WEB_STATEBAR_DB` / `PI_WEB_STATEBAR_SUBJECT` / `PI_WEB_STATEBAR_URL` / `PI_WEB_STATEBAR_TOKEN` | StateBar read-only SQLite path (`subject_id` isolated, default `primary-user`) and REST API for audit/corrections. |
 | `PI_WEB_NUTRITION_DB` / `PI_WEB_NUTRITION_URL` | Read-only nutrition SQLite database and dashboard URL. |
 | `PI_WEB_WORKBENCH_DB` / `PI_WEB_REQUIREMENTS_PROJECT` / `PI_WEB_WORKBENCH_URL` / `PI_WEB_WORKBENCH_STATUS_TOKEN` / `PI_WEB_WORKBENCH_DASHBOARD_URL` | WorkBench read-only SQLite, status endpoint, and dashboard URL. |
 | `PI_WEB_MODEL_GATEWAY_URL` / `PI_WEB_MODEL_GATEWAY_ADMIN_TOKEN` / `PI_WEB_PAID_PROVIDERS` | Shared model gateway admin proxy and paid providers list. |

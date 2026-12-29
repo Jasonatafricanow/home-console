@@ -29,7 +29,15 @@ export const DEFAULT_PROJECT = "prj-8d6e12b5daba469f98a7fbcddbbc5c82";
 export async function readRequirements(path: string, projectId = DEFAULT_PROJECT): Promise<Requirements> {
   const db = await openReadOnlySqlite(path);
   try {
-    const project = db.prepare("SELECT title FROM projects WHERE id = ?").get(projectId) as Record<string, unknown> | undefined;
+    const tables = new Set(
+      (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Record<string, unknown>[]).map((r) => String(r.name ?? "")),
+    );
+    const project = tables.has("projects")
+      ? (db.prepare("SELECT title FROM projects WHERE id = ?").get(projectId) as Record<string, unknown> | undefined)
+      : undefined;
+    if (!tables.has("tasks")) {
+      return { projectId, project: String(project?.title ?? "需求"), openCount: 0, items: [] };
+    }
     const totalRow = db.prepare("SELECT COUNT(*) AS count FROM tasks WHERE project_id = ? AND state NOT IN ('DONE','CANCELLED')").get(projectId) as Record<string, unknown> | undefined;
     const row = (r: Record<string, unknown>): Requirement => ({
       id: String(r.id), title: String(r.title), state: String(r.state), priority: Number(r.priority),

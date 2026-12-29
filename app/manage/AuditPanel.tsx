@@ -120,7 +120,11 @@ export function AuditPanel() {
           </li>
         ))}
       </ul>
-      {data.days.length === 0 && <p className="mg-mute text-sm">近 30 天没有睡眠记录。</p>}
+      {data.available === false ? (
+        <p className="mg-mute text-sm">暂未接入 StateBar 睡眠记录库。</p>
+      ) : (
+        data.days.length === 0 && <p className="mg-mute text-sm">近 30 天没有睡眠记录。</p>
+      )}
 
       {data.sync.length > 0 && (
         <section>

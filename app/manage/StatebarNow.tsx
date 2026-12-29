@@ -64,7 +64,9 @@ export function StatebarNow({ agentName = "当前伴侣" }: { agentName?: string
                   <span className="mg-mute text-xs">{item.category}/{item.key}</span>
                   {id && <span className="mg-mute text-xs">{open === id ? "收起" : "详情"}</span>}
                 </button>
-                {open === id && h && ("error" in h ? <p className="text-xs text-[var(--mg-bad)]">{h.error}</p> : (
+                {open === id && h && ("error" in h ? <p className="text-xs text-[var(--mg-bad)]">{h.error}</p> : h.available === false ? (
+                  <p className="mg-mute mt-1 border-l border-[var(--mg-line)] pl-2 text-xs">暂未接入 StateBar 历史状态库。</p>
+                ) : (
                   <div className="mg-mute mt-1 space-y-1 border-l border-[var(--mg-line)] pl-2 text-xs">
                     {h.state && <p>值：{String(h.state.value)} · 状态 {String(h.state.status)} · 把握 {String(h.state.certainty ?? "")} · 自 {when(String(h.state.valid_from ?? ""))}</p>}
                     {h.changes.map((c, k) => (

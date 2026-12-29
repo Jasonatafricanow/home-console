@@ -4,13 +4,22 @@ export interface MemoryItem {
   scope: string;
 }
 
+export interface MemoryScopeTarget {
+  userId: string;
+  scope?: string;
+  label: string;
+}
+
 export interface MemoryScopeOutcome {
   scope: string;
   status: "done" | "failed" | "pending";
-  /** Entries confirmed forgotten/deleted in this collection (0 when dry-run preview). */
+  /** Entries confirmed forgotten/deleted in this scope (or matching spans in dry-run preview). */
   count: number;
-  /** Entries preserved and stripped of this session's source. */
+  /** Multi-source semantic blocks preserved after stripping this session's span bindings. */
   detachedCount: number;
+  purgedSpans?: number;
+  purgedSbs?: number;
+  trimmedSbs?: number;
   error?: string;
 }
 
@@ -25,12 +34,12 @@ export interface MemoryPartialResult {
 
 export interface MemoryForgetResult {
   configured: boolean;
-  /** Collections queried for this delete / preview (`scope/collection`). */
+  /** Scopes queried for this delete / preview. */
   scopes: string[];
-  /** Entries deleted: no other session backs them. */
+  /** Spans/blocks deleted (or matched in dry-run preview) for the target sessions. */
   count: number;
   items: MemoryItem[];
-  /** Entries kept because other sessions back them too; only this session's source goes. */
+  /** Multi-source semantic blocks kept because other sessions back them too. */
   detached: MemoryItem[];
   scopeResults?: MemoryScopeOutcome[];
 }

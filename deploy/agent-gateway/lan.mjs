@@ -25,10 +25,19 @@ function textOf(content) {
   return content.filter(part => part?.type === 'text').map(part => part.text).join('\n');
 }
 
+function trimEndSlash(url) {
+  let s = String(url || '');
+  while (s.endsWith('/')) s = s.slice(0, -1);
+  return s;
+}
+
 export function createLan({ port, host = '0.0.0.0', token, statusToken = process.env.AGENT_STATUS_TOKEN, getActive, isRunning, enqueue, answer, workspace, clean = text => text,
   newSession, selectModel, setThinking, stop, modelState, upload, transcribe, balance = async () => null, editSkills, statebarView,
-  statebarUrl = (process.env.AGENT_STATEBAR_URL || 'http://127.0.0.1:8765').replace(/\/$/, ''), reloadModels, testModel, discoverModels, gemini, keys,
-  vault, vaultGate, errands, watchLink, onErrandStop, onTakeoverAction, direct, onHandBack,
+  statebarUrl = trimEndSlash(process.env.AGENT_STATEBAR_URL || 'http://127.0.0.1:8765'),
+  statebarToken = process.env.AGENT_STATEBAR_TOKEN || '',
+  reloadModels, testModel, discoverModels, gemini, keys,
+  vault, vaultGate, errands, errandTenants, errandModel, watchLink, onErrandStop, onTakeoverAction,
+  workbenchConfirm, onWorkbenchConfirm, direct, onHandBack,
   ownerSha256 = process.env.AGENT_LAN_OWNER_SHA256 }) {
   let seq = 0;
   const events = [];
@@ -431,9 +440,37 @@ export function createLan({ port, host = '0.0.0.0', token, statusToken = process
       if (route === 'GET /statebar/view' && statebarView) return json(res, 200, await statebarView());
       if (route === 'POST /statebar/v1/sleep/supersede' || route === 'POST /statebar/v1/sleep/restore') {
         const input = await body(req);
-        const r = await fetch(statebarUrl + route.slice('POST /statebar'.length), { method: 'POST',
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(10000) });
+        const upstreamHeaders = { 'Content-Type': 'application/json' };
+        if (statebarToken) upstreamHeaders.Authorization = `Bearer ${statebarToken}`;
+        const r = await fetch(trimEndSlash(statebarUrl) + route.slice('POST /statebar'.length), { method: 'POST',
+          headers: upstreamHeaders, body: JSON.stringify(input), signal: AbortSignal.timeout(10000) });
         return json(res, r.status, await r.json().catch(() => ({ error: 'statebar HTTP ' + r.status })));
+      }
+      if (route === 'GET /errand/tenants') {
+        if (typeof errandTenants === 'function') return json(res, 200, await errandTenants());
+        if (typeof errands?.tenants === 'function') return json(res, 200, await errands.tenants());
+        const viewer = watchLink?.() || '';
+        const activeJob = errands?.status?.() || null;
+        if (!errands && !viewer) {
+          return json(res, 200, { ok: false, desktop: {}, browser: {}, activeScopes: {} });
+        }
+        return json(res, 200, {
+          ok: true,
+          errandModel: (typeof errands?.model === 'function' ? (await errands.model())?.current : '') || '',
+          desktop: viewer ? { personal: { configured: true, ready: true, viewer } } : {},
+          browser: {},
+          activeScopes: activeJob ? { personal: activeJob } : {},
+        });
+      }
+      if (route === 'GET /errand/model') {
+        if (typeof errandModel === 'function') return json(res, 200, await errandModel());
+        if (typeof errands?.model === 'function') return json(res, 200, await errands.model());
+        return json(res, 200, {
+          current: '',
+          label: '',
+          thinkingLevel: '',
+          available: Boolean(errands),
+        });
       }
       if (route === 'GET /usage/balance') return json(res, 200, { text: await balance() });
       if (route === 'POST /chat/transcribe') {
@@ -543,6 +580,64 @@ export function createLan({ port, host = '0.0.0.0', token, statusToken = process
             resolvedAt: new Date().toISOString(),
           });
           return json(res, 200, { ok: true, card: updated });
+        }
+        if (cardId.startsWith('wb_confirm:')) {
+          if (action !== 'confirm' && action !== 'cancel') {
+            return json(res, 400, { ok: false, error: '未知确认动作' });
+          }
+          const wbHandler = workbenchConfirm || onWorkbenchConfirm;
+          if (!wbHandler) {
+            return json(res, 503, { ok: false, error: 'WorkBench 确认执行服务未就绪' });
+          }
+          const existing = cards.get(cardId)?.card || listCards().find(c => c.cardId === cardId);
+          if (!existing || existing.status !== 'pending') {
+            return json(res, 409, { ok: false, error: '这个确认请求已处理或不存在' });
+          }
+          if (existing.expiresAt) {
+            const expMs = Date.parse(String(existing.expiresAt));
+            if (!Number.isNaN(expMs) && expMs <= Date.now()) {
+              updateCard(cardId, { status: 'expired', resolvedAt: new Date().toISOString() });
+              return json(res, 409, { ok: false, error: '确认卡片已过期' });
+            }
+          }
+          const confirmId = cardId.slice('wb_confirm:'.length);
+          const payload = { cardId, confirmId, card: existing, action, actor: 'web' };
+          const invoke = typeof wbHandler === 'function'
+            ? wbHandler
+            : typeof wbHandler.decide === 'function'
+              ? wbHandler.decide.bind(wbHandler)
+              : null;
+          if (!invoke) {
+            return json(res, 503, { ok: false, error: 'WorkBench 确认执行服务未就绪' });
+          }
+          const out = await invoke(payload);
+          const nowIso = new Date().toISOString();
+          if (out && out.ok === false) {
+            const updated = out.terminal === false
+              ? existing
+              : updateCard(cardId, {
+                  status: 'failed',
+                  resolvedBy: 'web',
+                  resolvedAt: nowIso,
+                  resultText: String(out.error || out.resultText || '执行失败'),
+                });
+            return json(res, out.httpStatus || 502, {
+              ok: false,
+              error: String(out.error || '执行失败'),
+              card: updated,
+            });
+          }
+          const nextStatus = action === 'cancel' ? 'cancelled' : 'confirmed';
+          const patch = {
+            status: nextStatus,
+            resolvedBy: 'web',
+            resolvedAt: nowIso,
+          };
+          if (out && typeof out.resultText === 'string' && out.resultText) {
+            patch.resultText = out.resultText;
+          }
+          const updated = updateCard(cardId, patch);
+          return json(res, 200, { ok: true, status: nextStatus, card: updated });
         }
         return json(res, 404, { ok: false, error: '未知卡片类型' });
       }

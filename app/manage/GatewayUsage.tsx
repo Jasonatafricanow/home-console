@@ -9,23 +9,35 @@ import { Pager, readJson, Table } from "./ui";
  */
 
 interface Consumer { id: string; label: string }
+interface ConsumersView { available?: boolean; reason?: string; gatewayMode?: string; consumers: Consumer[] }
 interface SummaryRow {
   key: string | null; requests: number; errors: number; input_tokens: number; output_tokens: number; cache_read_tokens: number;
   cache_write_tokens: number; reasoning_tokens: number; cost_usd: number; unpriced: number; avg_latency_ms: number | null; avg_ttfb_ms: number | null; last_ts: string | null;
 }
-interface Summary { group_by: string; usd_cny: number; rows: SummaryRow[] }
+interface Summary { available?: boolean; reason?: string; gatewayMode?: string; group_by: string; usd_cny: number; rows: SummaryRow[] }
 interface LogRow {
   ts: string; request_id: string; consumer: string; surface: string; provider_id: string; credential_id: string | null; model: string; stream: number;
   status: number; error_class: string | null; attempts: number; input_tokens: number; output_tokens: number; cache_read_tokens: number;
   cache_write_tokens: number; reasoning_tokens: number; cost_usd: number; priced: number; latency_ms: number | null; ttfb_ms: number | null;
 }
-interface Logs { total: number; rows: LogRow[] }
+interface Logs { available?: boolean; reason?: string; total: number; rows: LogRow[] }
 interface SwitchRow { ts: string; provider_id: string; credential_id: string | null; model: string | null; error_class: string | null; action: string; extra: { reason?: string; status?: number; next?: string; consumer?: string } }
 interface KeyRow {
-  id: string; tail: string; tier: string; account: string; state: string; exhausted: { reason: string; at: string } | null;
+  id: string; tail: string; tier: string; account: string; state: string; rawState?: string; exhausted: { reason: string; at: string } | null;
   budget: { limit: number; currency: string; spent: number; remaining: number; ratio: number } | null; spent_usd: number;
 }
-interface KeysView { providers: { id: string; type: string; models: string[]; order: string[]; keys: KeyRow[] }[]; ledger: { usd_cny: number; month: string } }
+interface AutoRouteEntry { name: string; targets: { provider: string; model: string }[] }
+interface KeysView {
+  available?: boolean;
+  accountingAvailable?: boolean;
+  reason?: string;
+  gatewayMode?: string;
+  health?: { ok: boolean; status: string; ready: boolean; readyStatus: string };
+  routes?: AutoRouteEntry[];
+  models?: string[];
+  providers: { id: string; type: string; baseUrl?: string; enabled?: boolean; models: string[]; order: string[]; keys: KeyRow[] }[];
+  ledger: { usd_cny: number; month: string };
+}
 
 type Range = "month" | "7" | "30";
 type Group = "consumer" | "model" | "credential" | "day";
@@ -84,13 +96,21 @@ const Failed = ({ error }: { error: string }) => <p className="text-sm text-[var
 
 export function GatewayUsage() {
   const [reload, setReload] = useState(0);
-  const base = useLoad(() => Promise.all([gw<{ consumers: Consumer[] }>("consumers"), gw<KeysView>("keys"),
+  const base = useLoad(() => Promise.all([gw<ConsumersView>("consumers"), gw<KeysView>("keys"),
     gw<Summary>("usage", { group_by: "consumer", month: beijingMonth() })]), String(reload));
   const [range, setRange] = useState<Range>("month");
   const [group, setGroup] = useState<Group>("consumer");
 
   const labels = useMemo(() => new Map((base?.data?.[0].consumers ?? []).map((c) => [c.id, c.label || c.id])), [base]);
   const who = (id: string | null) => (id ? labels.get(id) ?? id : "（未识别）");
+
+  const isAutoRouteReadonly = Boolean(
+    base?.data && (
+      base.data[1].gatewayMode === "autoroute_readonly" ||
+      base.data[1].accountingAvailable === false ||
+      base.data[2].available === false
+    ),
+  );
 
   return (
     <section className="space-y-4">
@@ -104,11 +124,81 @@ export function GatewayUsage() {
           <div className="mt-1 break-words">{base.error}</div>
           <div className="mg-mute mt-1 text-xs">网关恢复后点「刷新」。</div>
         </div>
+      ) : isAutoRouteReadonly ? (
+        <AutoRouteReadonlyBody keys={base.data![1]} />
       ) : (
         <GatewayBody key={reload} consumers={base.data![0].consumers} keys={base.data![1]} month={base.data![2]} who={who}
           range={range} setRange={setRange} group={group} setGroup={setGroup} />
       )}
     </section>
+  );
+}
+
+function AutoRouteReadonlyBody({ keys }: { keys: KeysView }) {
+  const health = keys.health;
+  const routes = keys.routes ?? [];
+  const models = keys.models ?? [];
+  const totalKeys = keys.providers.reduce((sum, p) => sum + p.keys.length, 0);
+  const activeKeys = keys.providers.reduce(
+    (sum, p) => sum + p.keys.filter((k) => k.state === "ENABLED" && !k.exhausted).length,
+    0,
+  );
+  return (
+    <div className="space-y-4">
+      <div className="mg-card rounded-lg p-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">AutoRoute-Gateway 路由状态</span>
+          {health && (
+            <span className={`rounded px-1.5 py-0.5 text-xs ${health.ready ? "bg-[var(--mg-line)] text-[var(--mg-ok)]" : "bg-[var(--mg-line)] text-[var(--mg-bad)]"}`}>
+              {health.ready ? "已就绪" : `未就绪 (${health.readyStatus})`}
+            </span>
+          )}
+          <span className="mg-mute text-xs">
+            {keys.providers.length} 个供应商 · {activeKeys}/{totalKeys} 个在用 key · {models.length} 个对外模型
+          </span>
+        </div>
+        <p className="mg-mute mt-1 text-xs">
+          当前网关仅暴露只读健康、供应商、Key 与路由拓扑接口，未启用按使用者计费账本接口。
+        </p>
+      </div>
+
+      <div>
+        <h3 className="mb-1 font-semibold">路由策略</h3>
+        {routes.length === 0 ? (
+          <p className="mg-mute text-sm">网关未配置路由表。</p>
+        ) : (
+          <Table
+            pageSize={20}
+            head={["路由名", "回退链路（按优先级）"]}
+            rows={routes.map((r) => [
+              <span key="n" className="font-mono">{r.name}</span>,
+              r.targets.map((t) => `${t.provider}/${t.model}`).join(" → ") || "—",
+            ])}
+          />
+        )}
+      </div>
+
+      <div>
+        <h3 className="mb-1 font-semibold">供应商与模型</h3>
+        {keys.providers.length === 0 ? (
+          <p className="mg-mute text-sm">网关未配置供应商。</p>
+        ) : (
+          <Table
+            pageSize={20}
+            head={["供应商", "类型", "状态", "开放模型", "Key 数量"]}
+            rows={keys.providers.map((p) => [
+              <span key="p" className="font-mono">{p.id}</span>,
+              p.type,
+              p.enabled === false ? <span className="mg-mute">已停用</span> : <span className="text-[var(--mg-ok)]">启用</span>,
+              p.models.join(", ") || "—",
+              p.keys.length,
+            ])}
+          />
+        )}
+      </div>
+
+      <KeyStates keys={keys} />
+    </div>
   );
 }
 

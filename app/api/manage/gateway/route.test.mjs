@@ -76,6 +76,75 @@ test("a gateway that is not configured or not reachable says so", async () => {
   assert.ok(!down.text.includes(TOKEN));
 });
 
+test("AutoRoute-Gateway read-only endpoints return live topology and structured unsupported_by_gateway degradation", async () => {
+  const arServer = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.url.startsWith("/admin/")) {
+      res.statusCode = 404;
+      res.end(JSON.stringify({ detail: "Not Found" }));
+      return;
+    }
+    if (req.url === "/health") {
+      res.end(JSON.stringify({ status: "ok" }));
+      return;
+    }
+    if (req.url === "/ready") {
+      res.end(JSON.stringify({ status: "ready" }));
+      return;
+    }
+    if (req.url === "/providers") {
+      res.end(JSON.stringify({
+        deepseek: {
+          type: "openai",
+          base_url: "https://api.deepseek.com/v1",
+          enabled: true,
+          models: [{ id: "deepseek-chat", capabilities: ["chat"] }],
+          keys: [
+            { id: "ds-primary", env: "DEEPSEEK_KEY_1", priority: 1, reserve: false, state: "active" },
+            { id: "ds-backup", env: "DEEPSEEK_KEY_2", priority: 2, reserve: true, state: "cooldown" },
+          ],
+        },
+      }));
+      return;
+    }
+    if (req.url === "/routes") {
+      res.end(JSON.stringify({ default: [{ provider: "deepseek", model: "deepseek-chat" }] }));
+      return;
+    }
+    if (req.url === "/v1/models") {
+      res.end(JSON.stringify({ object: "list", data: [{ id: "default", object: "model", owned_by: "gateway" }] }));
+      return;
+    }
+    res.statusCode = 404;
+    res.end(JSON.stringify({ detail: "Not Found" }));
+  });
+  await new Promise((resolve) => arServer.listen(0, "127.0.0.1", resolve));
+  const arBase = `http://127.0.0.1:${arServer.address().port}`;
+  try {
+    // Tokenless loopback AutoRoute-Gateway
+    setEnv(arBase, undefined);
+    const keysRes = await call("view=keys");
+    assert.equal(keysRes.status, 200);
+    assert.equal(keysRes.body.gatewayMode, "autoroute_readonly");
+    assert.equal(keysRes.body.accountingAvailable, false);
+    assert.equal(keysRes.body.health.ready, true);
+    assert.equal(keysRes.body.providers.length, 1);
+    assert.equal(keysRes.body.providers[0].keys[0].state, "ENABLED");
+    assert.equal(keysRes.body.providers[0].keys[1].state, "RESERVE");
+    assert.equal(keysRes.body.providers[0].keys[1].exhausted.reason, "cooldown");
+    assert.equal(keysRes.body.routes[0].name, "default");
+
+    for (const unsupportedView of ["consumers", "usage", "logs", "switches"]) {
+      const sub = await call(`view=${unsupportedView}`);
+      assert.equal(sub.status, 200);
+      assert.equal(sub.body.available, false);
+      assert.equal(sub.body.reason, "unsupported_by_gateway");
+    }
+  } finally {
+    arServer.close();
+  }
+});
+
 test("no client code reads the gateway settings or imports the server module", async () => {
   const dir = path.join(process.cwd(), "app", "manage");
   for (const name of await readdir(dir)) {

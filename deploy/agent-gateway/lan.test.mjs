@@ -74,3 +74,131 @@ test('the LAN token alone cannot approve: every POST needs the owner token', asy
   }
   assert.equal(decided.length, 1);
 });
+
+test('HC-A4 & HC-B1: lan forwards StateBar bearer token, exposes /errand/{tenants,model}, and resolves wb_confirm: cards', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lan-hc-'));
+  const sessionFile = path.join(dir, 'sess.jsonl');
+  const active = {
+    incognito: false,
+    manager: { getSessionId: () => 'sid-1', getSessionFile: () => sessionFile },
+    session: { model: { provider: 'p', id: 'm', name: 'M' }, thinkingLevel: 'low', subscribe: () => () => {} },
+  };
+
+  const statebarCalls = [];
+  const statebarServer = (await import('node:http')).default.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    statebarCalls.push({
+      url: req.url,
+      auth: req.headers.authorization,
+      body: JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'),
+    });
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ changed: true, wake_date: '2026-12-29', daily_minutes: 420 }));
+  });
+  await new Promise((r) => statebarServer.listen(0, '127.0.0.1', r));
+  const sbPort = statebarServer.address().port;
+
+  const wbDecisions = [];
+  const lan = createLan({
+    port: 0,
+    host: '127.0.0.1',
+    token: 't'.repeat(32),
+    ownerSha256: OWNER_SHA,
+    getActive: () => active,
+    isRunning: () => false,
+    enqueue: () => {},
+    answer: async () => {},
+    workspace: dir,
+    statebarUrl: `http://127.0.0.1:${sbPort}/`,
+    statebarToken: 'sb-secret-token',
+    errandTenants: async () => ({
+      ok: true,
+      errandModel: 'openai/gpt-5',
+      desktop: { personal: { configured: true, ready: true, viewer: '/app/desktop/vnc.html' } },
+      browser: { personal: { initialized: true, ready: true } },
+      activeScopes: {},
+    }),
+    errandModel: async () => ({
+      current: 'openai/gpt-5',
+      label: 'GPT-5',
+      thinkingLevel: 'medium',
+      available: true,
+    }),
+    workbenchConfirm: async (payload) => {
+      wbDecisions.push(payload);
+      return { ok: true, resultText: '任务已派发至 WorkBench' };
+    },
+  });
+
+  lan.server.listen(0, '127.0.0.1');
+  await new Promise((r) => lan.server.once('listening', r));
+  const base = `http://127.0.0.1:${lan.server.address().port}`;
+  const authHeaders = {
+    Authorization: `Bearer ${'t'.repeat(32)}`,
+    'X-Console-Owner': OWNER,
+    'Content-Type': 'application/json',
+  };
+
+  try {
+    // 1. StateBar supersede/restore forwards AGENT_STATEBAR_TOKEN
+    const supRes = await fetch(`${base}/statebar/v1/sleep/supersede`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ subject_id: 'primary-user', episode_id: 'ep-1', reason: '误记' }),
+    });
+    assert.equal(supRes.status, 200);
+    assert.equal(statebarCalls.length, 1);
+    assert.equal(statebarCalls[0].url, '/v1/sleep/supersede');
+    assert.equal(statebarCalls[0].auth, 'Bearer sb-secret-token');
+
+    // 2. GET /errand/tenants and GET /errand/model return 200 structured payloads
+    const tenantsRes = await fetch(`${base}/errand/tenants`, { headers: { Authorization: authHeaders.Authorization } });
+    assert.equal(tenantsRes.status, 200);
+    const tenantsBody = await tenantsRes.json();
+    assert.equal(tenantsBody.ok, true);
+    assert.equal(tenantsBody.desktop.personal.ready, true);
+
+    const modelRes = await fetch(`${base}/errand/model`, { headers: { Authorization: authHeaders.Authorization } });
+    assert.equal(modelRes.status, 200);
+    const modelBody = await modelRes.json();
+    assert.equal(modelBody.current, 'openai/gpt-5');
+    assert.equal(modelBody.available, true);
+
+    // 3. POST /cards/action handles wb_confirm: confirm & duplicate guard
+    lan.emitCard({
+      cardId: 'wb_confirm:c-101',
+      type: 'workbench_confirm',
+      status: 'pending',
+      action: 'dispatch',
+      actionLabel: '派单',
+      summary: '创建巡检任务',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    const confirmRes = await fetch(`${base}/cards/action`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ cardId: 'wb_confirm:c-101', action: 'confirm' }),
+    });
+    assert.equal(confirmRes.status, 200);
+    const confirmBody = await confirmRes.json();
+    assert.equal(confirmBody.ok, true);
+    assert.equal(confirmBody.status, 'confirmed');
+    assert.equal(confirmBody.card.resultText, '任务已派发至 WorkBench');
+    assert.equal(wbDecisions.length, 1);
+    assert.equal(wbDecisions[0].confirmId, 'c-101');
+
+    // Second click on already-confirmed card returns 409
+    const dupRes = await fetch(`${base}/cards/action`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ cardId: 'wb_confirm:c-101', action: 'confirm' }),
+    });
+    assert.equal(dupRes.status, 409);
+  } finally {
+    lan.stop();
+    statebarServer.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
